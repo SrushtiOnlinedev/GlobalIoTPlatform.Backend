@@ -8,6 +8,11 @@ const authRoutes = require('./src/routes/auth.routes');
 const productRoutes = require('./src/routes/product.routes');
 const deviceRoutes = require('./src/routes/device.routes');
 const roleRoutes = require('./src/routes/role.routes');
+const platformAuthRoutes = require('./src/routes/platform-auth.routes');
+const platformCustomerRoutes = require('./src/routes/platform-customer.routes');
+const platformAccountUpgradeRequestRoutes = require(
+    './src/routes/platform-account-upgrade-request.routes'
+);
 const { startMqttSubscriber } = require('./src/services/mqtt.service');
 
 const app = express();
@@ -22,6 +27,9 @@ app.use('/api/auth', authRoutes);
 app.use('/api/products', productRoutes);
 app.use('/api/devices', deviceRoutes);
 app.use('/api/roles', roleRoutes);
+app.use('/api/platform/auth', platformAuthRoutes);
+app.use('/api/platform/customers', platformCustomerRoutes);
+app.use('/api/platform/account-upgrade-requests', platformAccountUpgradeRequestRoutes);
 
 app.listen(PORT, () => {
     console.log(`Server running at http://localhost:${PORT}`);
