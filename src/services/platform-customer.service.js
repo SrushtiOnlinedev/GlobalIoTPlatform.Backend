@@ -43,7 +43,25 @@ const getCustomerByPublicId = async (customerPublicId) => {
     }
 };
 
+const updateCustomerStatus = async (
+    customerPublicId,
+    status
+) => {
+    const connection = await db.getConnection();
+
+    try {
+        return await customerRepository.updateCustomerStatus(
+            connection,
+            customerPublicId,
+            status
+        );
+    } finally {
+        connection.release();
+    }
+};
+
 module.exports = {
     getCustomers,
-    getCustomerByPublicId
+    getCustomerByPublicId,
+    updateCustomerStatus
 };

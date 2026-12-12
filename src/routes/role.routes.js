@@ -22,7 +22,20 @@ const router = express.Router();
  *       401:
  *         description: Authentication required.
  *       403:
- *         description: Access denied.
+ *         description: Customer account is inactive or user does not have the required permission.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/MessageResponse'
+ *             examples:
+ *               accessDenied:
+ *                 summary: Insufficient permission
+ *                 value:
+ *                   message: Access denied.
+ *               inactiveCustomer:
+ *                 summary: Customer account is inactive
+ *                 value:
+ *                   message: Customer account is inactive or unavailable.
  *       500:
  *         description: Unexpected server error.
  */
@@ -72,7 +85,20 @@ router.get(
  *       401:
  *         description: Authentication required.
  *       403:
- *         description: Access denied.
+ *         description: Customer account is inactive or user does not have the required permission.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/MessageResponse'
+ *             examples:
+ *               accessDenied:
+ *                 summary: Insufficient permission
+ *                 value:
+ *                   message: Access denied.
+ *               inactiveCustomer:
+ *                 summary: Customer account is inactive
+ *                 value:
+ *                   message: Customer account is inactive or unavailable.
  *       409:
  *         description: Role already exists.
  *       500:
@@ -100,7 +126,20 @@ router.post(
  *       401:
  *         description: Authentication required.
  *       403:
- *         description: Access denied.
+ *         description: Customer account is inactive or user does not have the required permission.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/MessageResponse'
+ *             examples:
+ *               accessDenied:
+ *                 summary: Insufficient permission
+ *                 value:
+ *                   message: Access denied.
+ *               inactiveCustomer:
+ *                 summary: Customer account is inactive
+ *                 value:
+ *                   message: Customer account is inactive or unavailable.
  *       500:
  *         description: Unexpected server error.
  */
@@ -151,7 +190,24 @@ router.get(
  *       400:
  *         description: Validation failed.
  *       403:
- *         description: Access denied or system role protected.
+ *         description: Customer account is inactive, permission denied, or system role protected.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/MessageResponse'
+ *             examples:
+ *               accessDenied:
+ *                 summary: Insufficient permission
+ *                 value:
+ *                   message: Access denied.
+ *               inactiveCustomer:
+ *                 summary: Customer account is inactive
+ *                 value:
+ *                   message: Customer account is inactive or unavailable.
+ *               systemRoleProtected:
+ *                 summary: System role cannot be modified
+ *                 value:
+ *                   message: System role cannot be modified.
  *       404:
  *         description: Role or user not found.
  *       409:
@@ -200,7 +256,24 @@ router.put(
  *       400:
  *         description: Validation failed.
  *       403:
- *         description: Access denied or system role protected.
+ *         description: Customer account is inactive, permission denied, or system role protected.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/MessageResponse'
+ *             examples:
+ *               accessDenied:
+ *                 summary: Insufficient permission
+ *                 value:
+ *                   message: Access denied.
+ *               inactiveCustomer:
+ *                 summary: Customer account is inactive
+ *                 value:
+ *                   message: Customer account is inactive or unavailable.
+ *               systemRoleProtected:
+ *                 summary: System role cannot be modified
+ *                 value:
+ *                   message: System role cannot be modified.
  *       404:
  *         description: Role or user not found.
  */

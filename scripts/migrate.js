@@ -3,6 +3,7 @@ require('dotenv').config();
 const fs = require('fs');
 const path = require('path');
 const mysql = require('mysql2/promise');
+const { randomUUID } = require('crypto');
 
 const DB_NAME = process.env.DB_NAME || 'GlobalIoTPlatformDB';
 
@@ -121,6 +122,32 @@ const runFolder = async (connection, folder, type) => {
     }
 };
 
+const generateAccountTypePublicIds = async (connection) => {
+    const [rows] = await connection.execute(
+        `
+        SELECT id
+        FROM account_types
+        WHERE public_id IS NULL
+        `
+    );
+
+    for (const row of rows) {
+        await connection.execute(
+            `
+            UPDATE account_types
+            SET public_id = ?
+            WHERE id = ?
+            `,
+            [randomUUID(), row.id]
+        );
+    }
+
+    await connection.query(`
+        ALTER TABLE account_types
+        MODIFY public_id CHAR(36) NOT NULL
+    `);
+};
+
 const migrate = async () => {
     console.log(`Platform Database: ${DB_NAME}`);
 
@@ -147,6 +174,7 @@ const migrate = async () => {
             'seed'
         );
 
+        await generateAccountTypePublicIds(connection);
         console.log('Platform database migration completed successfully.');
     } finally {
         await connection.end();

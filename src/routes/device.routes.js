@@ -60,13 +60,20 @@ const router = express.Router();
  *             example:
  *               message: Authentication required.
  *       403:
- *         description: User does not have the required permission.
+ *         description: Customer account is inactive or user does not have the required permission.
  *         content:
  *           application/json:
  *             schema:
  *               $ref: '#/components/schemas/MessageResponse'
- *             example:
- *               message: Access denied.
+ *             examples:
+ *               accessDenied:
+ *                 summary: Insufficient permission
+ *                 value:
+ *                   message: Access denied.
+ *               inactiveCustomer:
+ *                 summary: Customer account is inactive
+ *                 value:
+ *                   message: Customer account is inactive or unavailable.
  *       404:
  *         description: User not found.
  *         content:
@@ -142,13 +149,20 @@ router.get(
  *             example:
  *               message: Authentication required.
  *       403:
- *         description: User does not have DEVICE_MANAGE permission.
+ *         description: Customer account is inactive or user does not have the required permission.
  *         content:
  *           application/json:
  *             schema:
  *               $ref: '#/components/schemas/MessageResponse'
- *             example:
- *               message: Access denied.
+ *             examples:
+ *               accessDenied:
+ *                 summary: Insufficient permission
+ *                 value:
+ *                   message: Access denied.
+ *               inactiveCustomer:
+ *                 summary: Customer account is inactive
+ *                 value:
+ *                   message: Customer account is inactive or unavailable.
  *       404:
  *         description: User, product, organization, or location not found.
  *         content:
@@ -238,13 +252,20 @@ router.post(
  *             example:
  *               message: Authentication required.
  *       403:
- *         description: User does not have the required permission.
+ *         description: Customer account is inactive or user does not have the required permission.
  *         content:
  *           application/json:
  *             schema:
  *               $ref: '#/components/schemas/MessageResponse'
- *             example:
- *               message: Access denied.
+ *             examples:
+ *               accessDenied:
+ *                 summary: Insufficient permission
+ *                 value:
+ *                   message: Access denied.
+ *               inactiveCustomer:
+ *                 summary: Customer account is inactive
+ *                 value:
+ *                   message: Customer account is inactive or unavailable.
  *       404:
  *         description: Device or user not found.
  *         content:
@@ -346,15 +367,20 @@ router.get(
  *                   message: Invalid or expired token.
  *
  *       403:
- *         description: User does not have permission to view device data.
+ *         description: Customer account is inactive or user does not have the required permission.
  *         content:
  *           application/json:
  *             schema:
- *               type: object
- *               properties:
- *                 message:
- *                   type: string
- *                   example: Access denied.
+ *               $ref: '#/components/schemas/MessageResponse'
+ *             examples:
+ *               accessDenied:
+ *                 summary: Insufficient permission
+ *                 value:
+ *                   message: Access denied.
+ *               inactiveCustomer:
+ *                 summary: Customer account is inactive
+ *                 value:
+ *                   message: Customer account is inactive or unavailable.
  *
  *       404:
  *         description: User or device not found.

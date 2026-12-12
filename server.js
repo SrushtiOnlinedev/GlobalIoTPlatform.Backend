@@ -13,6 +13,9 @@ const platformCustomerRoutes = require('./src/routes/platform-customer.routes');
 const platformAccountUpgradeRequestRoutes = require(
     './src/routes/platform-account-upgrade-request.routes'
 );
+const customerAccountTypeRoutes = require(
+    './src/routes/customer-account-type.routes'
+);
 const { startMqttSubscriber } = require('./src/services/mqtt.service');
 
 const app = express();
@@ -30,6 +33,7 @@ app.use('/api/roles', roleRoutes);
 app.use('/api/platform/auth', platformAuthRoutes);
 app.use('/api/platform/customers', platformCustomerRoutes);
 app.use('/api/platform/account-upgrade-requests', platformAccountUpgradeRequestRoutes);
+app.use('/api/customer', customerAccountTypeRoutes);
 
 app.listen(PORT, () => {
     console.log(`Server running at http://localhost:${PORT}`);

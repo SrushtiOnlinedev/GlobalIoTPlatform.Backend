@@ -21,6 +21,7 @@
 15. One-Line Summary
 16. Device APIs
 17. Live Telemetry API
+18. Platform Admin Customer Operations and Account-Type Requests
 
 ---
 
@@ -982,3 +983,40 @@ This is a stream, not a normal one-time JSON response. Swagger UI may continue l
 The current implementation keeps live readings and connection state in memory only. It does not insert every MQTT reading into a database history table. Readings are lost when the backend restarts. Do not add telemetry persistence unless the project requirement is explicitly changed.
 
 For broker setup, per-device MQTT provisioning, ACLs, message validation, Postman/curl commands, and troubleshooting, see [`MQTT_AND_LIVE_TELEMETRY.md`](MQTT_AND_LIVE_TELEMETRY.md).
+
+
+---
+
+# 18. Platform Admin Customer Operations and Account-Type Requests
+
+The Platform Admin customer-management and account-type review APIs operate on Platform Database records. They use separate Platform Admin authentication and require the `PLATFORM_ADMIN` role. Customer account-type self-service APIs use the Customer JWT and the existing `CUSTOMER_MANAGE` permission.
+
+### Customer account-type self-service endpoints
+
+```http
+GET  /api/customer/account-types
+POST /api/customer/account-type-change-requests
+GET  /api/customer/account-type-change-requests
+```
+
+### Platform Admin customer operations
+
+```http
+GET   /api/platform/customers
+GET   /api/platform/customers/{customerPublicId}
+PATCH /api/platform/customers/{customerPublicId}/status
+```
+
+### Platform Admin account-upgrade request review
+
+```http
+GET  /api/platform/account-upgrade-requests
+POST /api/platform/account-upgrade-requests/{requestId}/approve
+POST /api/platform/account-upgrade-requests/{requestId}/reject
+```
+
+The Customer request stores the customer's explanation in `request_reason`. The Platform Admin's review comment is stored separately in `remarks`. Registration-created requests may have a `NULL` `request_reason`, because registration does not require a reason.
+
+Platform Database migrations `004_add_account_type_upgrade_request_reason.sql` and `005_add_account_type_public_id.sql` support the new workflow. Migration `005` adds unique account-type public IDs; the migration runner backfills UUIDs for existing rows and then makes the column non-null.
+
+For the full request/response behavior, validation rules, approval/rejection checks, and verified test flow, see [`PLATFORM_ADMIN_AND_ACCOUNT_TYPE_MANAGEMENT.md`](PLATFORM_ADMIN_AND_ACCOUNT_TYPE_MANAGEMENT.md).

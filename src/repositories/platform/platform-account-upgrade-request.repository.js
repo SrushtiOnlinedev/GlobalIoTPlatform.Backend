@@ -32,6 +32,7 @@ const getUpgradeRequests = async (
             aur.requested_at,
             aur.reviewed_at,
             reviewer.name AS reviewed_by_name,
+            aur.request_reason,
             aur.remarks
 
         FROM account_type_upgrade_requests aur

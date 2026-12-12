@@ -31,6 +31,9 @@ The backend is responsible for:
 - Customer registration and isolated Customer Database provisioning.
 - Customer login and JWT authentication.
 - Customer-specific roles and permission-based authorization.
+- Separate Platform Admin authentication and role-protected platform operations.
+- Platform Admin customer listing, customer details, and customer activation/deactivation.
+- Customer account-type change requests and Platform Admin approval/rejection.
 - Product and device registration and retrieval.
 - Device-to-customer database routing.
 - Per-device MQTT access provisioning.
@@ -64,6 +67,8 @@ The frontend is developed separately and communicates with this backend through 
 **Customer Database** stores data belonging to one customer, including users, roles, role permissions, user-role assignments, organizations, locations, products, and devices. The Customer Database is the tenant boundary; customer tables do not repeat `customer_id` unless a specific relationship requires it.
 
 There are no MySQL foreign keys across the Platform Database and a Customer Database. Cross-database relationships are resolved by the application.
+
+**Authentication boundary:** Customer APIs use Customer JWT authentication and Customer role permissions. Platform Admin APIs use separate Platform Admin authentication and Platform Admin role authorization. Do not use one token type on the other API group.
 
 ### Device routing
 
@@ -209,8 +214,12 @@ Current Platform Database schema files:
 database/platform/schema/
 ├── 001_create_platform_schema.sql
 ├── 002_create_device_database_routes.sql
-└── 003_create_device_mqtt_credentials.sql
+├── 003_create_device_mqtt_credentials.sql
+├── 004_add_account_type_upgrade_request_reason.sql
+└── 005_add_account_type_public_id.sql
 ```
+
+Migration `005_add_account_type_public_id.sql` introduces a unique `public_id` for account types. The migration runner backfills UUID v4 values for existing rows and then makes the column non-null. Future account-type creation must generate the UUID on the server and include it in the same database insert; the API must not accept a caller-supplied public ID. Numeric IDs remain internal database relationship keys.
 
 Current Platform Database seed files:
 
@@ -250,6 +259,7 @@ Related developer references:
 - [Authentication and authorization](docs/AUTHENTICATION.md)
 - [API flow and database reference](docs/API_FLOW_AND_DATABASE_REFERENCE.md)
 - [MQTT provisioning and live telemetry](docs/MQTT_AND_LIVE_TELEMETRY.md)
+- [Platform Admin and Customer account-type management](docs/PLATFORM_ADMIN_AND_ACCOUNT_TYPE_MANAGEMENT.md)
 
 | Method | Endpoint | Purpose | Authentication / Permission |
 |---|---|---|---|
@@ -267,7 +277,16 @@ Related developer references:
 | `POST` | `/api/roles` | Create a customer role and assign permissions | Bearer JWT, `ROLE_MANAGE` |
 | `GET` | `/api/roles` | List customer roles with their permission codes | Bearer JWT, `ROLE_MANAGE` |
 | `PUT` | `/api/roles/{rolePublicId}` | Update a customer role and replace its permissions | Bearer JWT, `ROLE_MANAGE` |
-| `PATCH` | `/api/roles/{rolePublicId}/status` | Activate or deactivate a customer role | Bearer JWT, `ROLE_MANAGE` |
+| `PATCH` | `/api/roles/{rolePublicId}/status` | Activate or deactivate a customer role | Customer Bearer JWT, `ROLE_MANAGE` |
+| `GET` | `/api/customer/account-types` | List active account categories selectable by the customer | Customer Bearer JWT, `CUSTOMER_MANAGE` |
+| `POST` | `/api/customer/account-type-change-requests` | Submit a customer account-type change request | Customer Bearer JWT, `CUSTOMER_MANAGE` |
+| `GET` | `/api/customer/account-type-change-requests` | Get the authenticated customer's account-type request history | Customer Bearer JWT, `CUSTOMER_MANAGE` |
+| `GET` | `/api/platform/customers` | List customers with pagination | Platform Admin Bearer token, `PLATFORM_ADMIN` role |
+| `GET` | `/api/platform/customers/{customerPublicId}` | Get customer details | Platform Admin Bearer token, `PLATFORM_ADMIN` role |
+| `PATCH` | `/api/platform/customers/{customerPublicId}/status` | Activate or deactivate a customer | Platform Admin Bearer token, `PLATFORM_ADMIN` role |
+| `GET` | `/api/platform/account-upgrade-requests` | List customer account-type requests, with optional status filter and pagination | Platform Admin Bearer token, `PLATFORM_ADMIN` role |
+| `POST` | `/api/platform/account-upgrade-requests/{requestId}/approve` | Approve a pending account-type request | Platform Admin Bearer token, `PLATFORM_ADMIN` role |
+| `POST` | `/api/platform/account-upgrade-requests/{requestId}/reject` | Reject a pending account-type request | Platform Admin Bearer token, `PLATFORM_ADMIN` role |
 
 Protected REST APIs use:
 
@@ -275,7 +294,9 @@ Protected REST APIs use:
 Authorization: Bearer <accessToken>
 ```
 
-The JWT contains `userPublicId` and `customerPublicId`. Roles and permissions are resolved by the backend and are not embedded in the token.
+The Customer JWT contains `userPublicId` and `customerPublicId`. Customer roles and permissions are resolved by the backend and are not embedded in the token. Platform Admin routes use a separate token strategy and the `authenticatePlatform` / `authorizePlatformRole('PLATFORM_ADMIN')` middleware pair.
+
+For request fields, response shapes, and the account-type approval workflow, see [Platform Admin and Customer account-type management](docs/PLATFORM_ADMIN_AND_ACCOUNT_TYPE_MANAGEMENT.md).
 
 ## 9. End-to-End API Test Flow
 
@@ -382,7 +403,9 @@ docs/MQTT_AND_LIVE_TELEMETRY.md
 
 - Keep Platform Database and Customer Database isolation intact.
 - Use the authenticated `customerPublicId` to resolve the Customer Database; do not accept a customer database name from the client.
-- Keep JWT authentication and route permission checks enabled.
+- Keep Customer JWT authentication and Customer permission checks enabled.
+- Keep Platform Admin authentication and role authorization separate from Customer authentication.
+- Deactivated customers are blocked by Customer authentication from accessing protected Customer APIs; reactivation restores access subject to normal user and permission checks.
 - Validate the device record and customer route before accepting telemetry.
 - Do not expose database passwords, JWT secrets, MQTT administrator credentials, or device MQTT passwords.
 - Do not put JWT access tokens in URLs.
@@ -427,9 +450,26 @@ WHERE device_code = '<device-code>';
 SELECT *
 FROM device_mqtt_credentials
 WHERE device_code = '<device-code>';
+
+SELECT id, public_id, name, status
+FROM account_types
+ORDER BY id;
+
+SELECT
+    id,
+    customer_id,
+    current_account_type_id,
+    requested_account_type_id,
+    request_reason,
+    status,
+    requested_at,
+    reviewed_at,
+    remarks
+FROM account_type_upgrade_requests
+ORDER BY requested_at DESC;
 ```
 
-The MQTT metadata table contains connection metadata, not the device's generated MQTT password.
+The MQTT metadata table contains connection metadata, not the device's generated MQTT password. The account-type request table stores the customer's optional reason separately from the Platform Admin's review remarks.
 
 ### Customer Database
 
@@ -473,7 +513,7 @@ Live telemetry is not stored in the Customer Database in the current implementat
 
 ## 13. Project Structure
 
-The following tree reflects the existing project structure plus the device, MQTT provisioning, and live telemetry files added in the current implementation. It keeps the existing DTO, authentication, customer, product, and customer-database layers visible.
+The following tree highlights the main existing project files, including the Customer account-type workflow, Platform Admin operations, the new Platform Database migrations, and the live telemetry implementation. It is a navigation aid rather than a generated exhaustive file listing.
 
 ```text
 GlobalIoTPlatform.Backend/
@@ -487,7 +527,9 @@ GlobalIoTPlatform.Backend/
 │       ├── schema/
 │       │   ├── 001_create_platform_schema.sql
 │       │   ├── 002_create_device_database_routes.sql
-│       │   └── 003_create_device_mqtt_credentials.sql
+│       │   ├── 003_create_device_mqtt_credentials.sql
+│       │   ├── 004_add_account_type_upgrade_request_reason.sql
+│       │   └── 005_add_account_type_public_id.sql
 │       └── seed/
 │           ├── 001_seed_account_types.sql
 │           ├── 002_seed_permissions.sql
@@ -497,7 +539,8 @@ GlobalIoTPlatform.Backend/
 ├── docs/
 │   ├── API_FLOW_AND_DATABASE_REFERENCE.md
 │   ├── AUTHENTICATION.md
-│   └── MQTT_AND_LIVE_TELEMETRY.md
+│   ├── MQTT_AND_LIVE_TELEMETRY.md
+│   └── PLATFORM_ADMIN_AND_ACCOUNT_TYPE_MANAGEMENT.md
 │
 ├── scripts/
 │   └── migrate.js
@@ -511,17 +554,24 @@ GlobalIoTPlatform.Backend/
 │   │
 │   ├── controllers/
 │   │   ├── auth.controller.js
+│   │   ├── customer-account-upgrade-request.controller.js
 │   │   ├── device.controller.js
 │   │   ├── health.controller.js
+│   │   ├── platform-account-upgrade-request.controller.js
+│   │   ├── platform-customer.controller.js
 │   │   ├── product.controller.js
 │   │   └── role.controller.js
 │   │
 │   ├── dto/
+│   │   ├── customer/
+│   │   │   └── submit-account-type-change-request.dto.js
 │   │   ├── auth/
 │   │   │   ├── login.dto.js
 │   │   │   └── register.dto.js
 │   │   ├── product/
 │   │   │   └── create-product.dto.js
+│   │   ├── platform/
+│   │   │   └── update-customer-status.dto.js
 │   │   └── role/
 │   │       ├── create-role.dto.js
 │   │       ├── update-role.dto.js
@@ -529,7 +579,9 @@ GlobalIoTPlatform.Backend/
 │   │
 │   ├── middleware/
 │   │   ├── auth.middleware.js
-│   │   └── authorization.middleware.js
+│   │   ├── authorization.middleware.js
+│   │   ├── platform-auth.middleware.js
+│   │   └── platform-authorization.middleware.js
 │   │
 │   ├── repositories/
 │   │   ├── auth/
@@ -551,20 +603,27 @@ GlobalIoTPlatform.Backend/
 │   │   ├── platform/
 │   │   │   ├── device-database-route.repository.js
 │   │   │   ├── device-mqtt-credentials.repository.js
-│   │   │   └── permission.repository.js
+│   │   │   ├── permission.repository.js
+│   │   │   ├── platform-account-upgrade-request.repository.js
+│   │   │   └── platform-customer.repository.js
 │   │   ├── product/
 │   │   │   └── product.repository.js
 │   │   └── health.repository.js
 │   │
 │   ├── routes/
 │   │   ├── auth.routes.js
+│   │   ├── customer-account-type.routes.js
 │   │   ├── device.routes.js
 │   │   ├── health.routes.js
+│   │   ├── platform-auth.routes.js
+│   │   ├── platform-account-upgrade-request.routes.js
+│   │   ├── platform-customer.routes.js
 │   │   ├── product.routes.js
 │   │   └── role.routes.js
 │   │
 │   ├── services/
 │   │   ├── auth.service.js
+│   │   ├── customer-account-upgrade-request.service.js
 │   │   ├── customer-db-connection.service.js
 │   │   ├── customer-db-migration.service.js
 │   │   ├── customer-db-provisioning.service.js
@@ -573,6 +632,8 @@ GlobalIoTPlatform.Backend/
 │   │   ├── live-telemetry.service.js
 │   │   ├── mqtt-provisioning.service.js
 │   │   ├── mqtt.service.js
+│   │   ├── platform-account-upgrade-request.service.js
+│   │   ├── platform-customer.service.js
 │   │   ├── product.service.js
 │   │   └── role.service.js
 │   │
@@ -592,6 +653,11 @@ GlobalIoTPlatform.Backend/
 The following flow has been manually verified in the local development environment:
 
 - Customer registration and login.
+- Separate Platform Admin authentication and role-protected operations.
+- Platform Admin customer listing, customer details, and customer activation/deactivation.
+- Customer account-type choices and self-service account-type change requests.
+- Platform Admin account-type request listing, approval, and rejection.
+- Customer inactive-status enforcement on protected Customer APIs.
 - Customer Role Management APIs:
   - Get available permissions.
   - Create customer roles.
@@ -610,17 +676,23 @@ This confirms the tested local flow; it does not by itself mean the broker is co
 
 ## 15. Future Scope
 
-Potential next modules include:
+Next planned modules, in the agreed order, include:
 
-- Platform Admin authentication and authorization.
-- Platform Admin user management.
-- Customer management APIs for Platform Admins.
-- Account-type upgrade request management APIs.
+1. Dynamic JSON payload handling for MQTT telemetry.
+2. Customer-specific MQTT configuration.
+3. Live telemetry improvements.
+4. Platform User Management.
+5. Platform Roles and Permissions.
+6. Account Type Management.
+7. Platform Audit Logs.
+
+Other future modules include:
+
 - Customer user management APIs.
 - Customer role-assignment management APIs.
 - Organization and location management APIs.
 - Device ownership and access-management APIs.
 - Device commands and control operations.
 - Optional telemetry history, if explicitly required by the product design.
-- Audit logging and operational monitoring.
+- Operational monitoring.
 - Email verification, password reset/change, and logout/session management.

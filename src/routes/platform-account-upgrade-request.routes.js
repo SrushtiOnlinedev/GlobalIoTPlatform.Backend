@@ -48,6 +48,66 @@ const {
  *     responses:
  *       200:
  *         description: Account upgrade requests retrieved successfully.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                 requests:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       request_id:
+ *                         type: integer
+ *                       customer_public_id:
+ *                         type: string
+ *                         format: uuid
+ *                       customer_name:
+ *                         type: string
+ *                       customer_email:
+ *                         type: string
+ *                       customer_mobile:
+ *                         type: string
+ *                       customer_status:
+ *                         type: integer
+ *                       current_account_type:
+ *                         type: string
+ *                       requested_account_type:
+ *                         type: string
+ *                       status:
+ *                         type: string
+ *                         enum: [PENDING, APPROVED, REJECTED]
+ *                       request_reason:
+ *                         type: string
+ *                         nullable: true
+ *                         maxLength: 1000
+ *                       requested_at:
+ *                         type: string
+ *                         format: date-time
+ *                       reviewed_at:
+ *                         type: string
+ *                         format: date-time
+ *                         nullable: true
+ *                       reviewed_by_name:
+ *                         type: string
+ *                         nullable: true
+ *                       remarks:
+ *                         type: string
+ *                         nullable: true
+ *                 pagination:
+ *                   type: object
+ *                   properties:
+ *                     page:
+ *                       type: integer
+ *                     pageSize:
+ *                       type: integer
+ *                     totalItems:
+ *                       type: integer
+ *                     totalPages:
+ *                       type: integer
  *       400:
  *         description: Validation failed.
  *       401:

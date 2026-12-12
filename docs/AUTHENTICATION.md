@@ -11,6 +11,7 @@
 7. Protected API Behavior
 8. Testing
 9. Future Authentication Scope
+10. Platform Admin Authentication Separation
 
 ---
 
@@ -31,6 +32,7 @@ The platform separates global customer authentication data from customer-specifi
 - Authenticated current-user API (`GET /api/auth/me`)
 - Permission-based authorization middleware
 - Customer Role Management APIs
+- Separate Platform Admin authentication and role-based authorization for platform operations
 - Swagger / OpenAPI documentation
 
 ### Planned authentication features
@@ -860,3 +862,21 @@ Email Verification
 Password Reset / Change
 Logout / Session Management
 ```
+
+
+---
+
+## 10. Platform Admin Authentication Separation
+
+Platform Admin authentication is separate from Customer authentication. Platform Admin routes do not use the Customer JWT middleware or Customer role-permission checks.
+
+Platform Admin-protected customer-management and account-upgrade routes use the dedicated middleware pair:
+
+```js
+authenticatePlatform
+authorizePlatformRole('PLATFORM_ADMIN')
+```
+
+Customer-protected account-type self-service routes continue to use the Customer middleware pair and the existing `CUSTOMER_MANAGE` permission. Do not use a Customer access token on Platform Admin endpoints, or a Platform Admin access token on Customer endpoints.
+
+For the Platform Admin customer operations, account-type request review endpoints, and their tested workflows, see [`PLATFORM_ADMIN_AND_ACCOUNT_TYPE_MANAGEMENT.md`](PLATFORM_ADMIN_AND_ACCOUNT_TYPE_MANAGEMENT.md).

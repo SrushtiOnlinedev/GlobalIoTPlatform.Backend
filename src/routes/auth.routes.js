@@ -146,6 +146,14 @@ router.post('/login', authController.login);
  *                 summary: Invalid or expired token
  *                 value:
  *                   message: Invalid or expired token.
+ *       403:
+ *         description: Customer account is inactive or unavailable.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/MessageResponse'
+ *             example:
+ *               message: Customer account is inactive or unavailable.
  *       404:
  *         description: User not found
  *         content:

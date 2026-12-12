@@ -70,7 +70,39 @@ const getCustomerByPublicId = async (connection, customerPublicId) => {
     return rows[0] || null;
 };
 
+const updateCustomerStatus = async (
+    connection,
+    customerPublicId,
+    status
+) => {
+    const [customers] = await connection.execute(
+        `
+        SELECT id
+        FROM customers
+        WHERE public_id = ?
+        LIMIT 1
+        `,
+        [customerPublicId]
+    );
+
+    if (customers.length === 0) {
+        return false;
+    }
+
+    await connection.execute(
+        `
+        UPDATE customers
+        SET status = ?
+        WHERE id = ?
+        `,
+        [status, customers[0].id]
+    );
+
+    return true;
+};
+
 module.exports = {
     getCustomers,
-    getCustomerByPublicId
+    getCustomerByPublicId,
+    updateCustomerStatus
 };

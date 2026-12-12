@@ -196,4 +196,55 @@ router.get(
     customerController.getCustomerByPublicId
 );
 
+
+/**
+ * @swagger
+ * /api/platform/customers/{customerPublicId}/status:
+ *   patch:
+ *     summary: Activate or deactivate a customer
+ *     tags: [Platform Customers]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: customerPublicId
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *         description: Public ID of the customer
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - status
+ *             properties:
+ *               status:
+ *                 type: integer
+ *                 enum: [0, 1]
+ *                 description: 1 = Active, 0 = Inactive
+ *     responses:
+ *       200:
+ *         description: Customer status updated successfully
+ *       400:
+ *         description: Validation failed
+ *       401:
+ *         description: Authentication required
+ *       403:
+ *         description: Platform Admin access required
+ *       404:
+ *         description: Customer not found
+ *       500:
+ *         description: Internal server error
+ */
+router.patch(
+    '/:customerPublicId/status',
+    authenticatePlatform,
+    authorizePlatformRole('PLATFORM_ADMIN'),
+    customerController.updateCustomerStatus
+);
+
 module.exports = router;
